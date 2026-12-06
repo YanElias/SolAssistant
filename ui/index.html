@@ -1,0 +1,112 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#11110f">
+  <title>Sol AI</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="app">
+
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon">☀️</div>
+        <div>
+          <strong>sol<span>ai</span></strong>
+          <small>Seu espaço inteligente</small>
+        </div>
+      </div>
+
+      <button class="new-chat" id="newChat">
+        <span>＋</span> Nova conversa
+      </button>
+
+      <div class="sidebar-label">RECENTES</div>
+      <div class="history" id="history"></div>
+
+      <div class="sidebar-bottom">
+        <div class="model-card">
+          <div class="status-dot"></div>
+          <div>
+            <strong>Sol local</strong>
+            <small id="modelStatus">Verificando conexão...</small>
+          </div>
+        </div>
+        <div class="sidebar-footer">
+          <span>Sol AI</span>
+          <span>v1.0</span>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-button mobile-menu" id="mobileMenu" aria-label="Menu">☰</button>
+        <div class="topbar-title">
+          <span class="online-indicator"></span>
+          <span>Sol Assistant</span>
+        </div>
+        <button class="icon-button" id="clearChat" title="Limpar conversa">⌫</button>
+      </header>
+
+      <section class="chat-area" id="chatArea">
+        <div class="welcome" id="welcome">
+          <div class="welcome-sun">☀</div>
+          <div class="eyebrow">SUA ASSISTENTE PESSOAL</div>
+          <h1>Olá! O que vamos<br><span>criar hoje?</span></h1>
+          <p>Sou a Sol. Estou pronta para programar, criar ideias e ajudar você a tirar projetos do papel.</p>
+
+          <div class="suggestions">
+            <button class="suggestion" data-prompt="Crie um site moderno com HTML, CSS e JavaScript.">
+              <span class="suggestion-icon">⌘</span>
+              <span><strong>Criar um site</strong><small>HTML, CSS e JavaScript</small></span>
+              <span class="suggestion-arrow">↗</span>
+            </button>
+            <button class="suggestion" data-prompt="Me ajude a criar um jogo do zero.">
+              <span class="suggestion-icon">◇</span>
+              <span><strong>Desenvolver um jogo</strong><small>Ideias e programação</small></span>
+              <span class="suggestion-arrow">↗</span>
+            </button>
+            <button class="suggestion" data-prompt="Me ensine algo interessante sobre programação.">
+              <span class="suggestion-icon">✳</span>
+              <span><strong>Aprender algo</strong><small>Descobrir coisas novas</small></span>
+              <span class="suggestion-arrow">↗</span>
+            </button>
+            <button class="suggestion" data-prompt="Me dê ideias criativas para um projeto novo.">
+              <span class="suggestion-icon">✧</span>
+              <span><strong>Novas ideias</strong><small>Vamos inventar algo</small></span>
+              <span class="suggestion-arrow">↗</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="messages" id="messages"></div>
+      </section>
+
+      <footer class="composer-area">
+        <form class="composer" id="chatForm">
+          <textarea id="messageInput" rows="1" placeholder="Converse com a Sol..." autocomplete="off"></textarea>
+          <div class="composer-bottom">
+            <div class="composer-hint">
+              <span class="tiny-sun">☀</span>
+              <span>Sol AI · Modelo local</span>
+            </div>
+            <button class="send-button" id="sendButton" type="submit" aria-label="Enviar">
+              <span>↑</span>
+            </button>
+          </div>
+        </form>
+        <div class="disclaimer">A Sol pode cometer erros. Confira informações importantes.</div>
+      </footer>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
