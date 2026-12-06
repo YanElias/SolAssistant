@@ -217,7 +217,8 @@ function renderMarkdown(container, markdown) {
     container.appendChild(pre);
   }
 }
-\nfunction addMessage(role, content, images = []) {
+
+function addMessage(role, content, images = []) {
   const wrapper = document.createElement("div");
   wrapper.className = "message " + role;
 
