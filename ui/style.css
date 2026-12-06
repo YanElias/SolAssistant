@@ -492,3 +492,30 @@ button { cursor: pointer; }
   .welcome h1 { font-size: 38px; }
   .composer-area { padding: 10px 12px 15px; }
 }
+
+
+/* ANEXOS E ARQUIVOS */
+.composer-actions { display:flex; align-items:center; gap:10px; }
+.attach-button {
+  width:36px; height:36px; border-radius:11px; border:1px solid var(--border);
+  background:#29291f; color:var(--yellow); font-size:23px; line-height:1;
+}
+.attach-button:hover { background:#39331e; }
+.attachment-preview { display:flex; flex-wrap:wrap; gap:8px; padding-bottom:8px; }
+.attachment-preview:empty { display:none; }
+.attachment-chip {
+  display:flex; align-items:center; gap:7px; padding:5px 8px;
+  background:#29291f; border:1px solid var(--border); border-radius:9px;
+  color:var(--text); font-size:11px; max-width:190px;
+}
+.attachment-chip img { width:30px; height:30px; object-fit:cover; border-radius:6px; }
+.attachment-chip span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.attachment-chip button { border:0; background:none; color:#aaa; font-size:18px; }
+.message-images { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.message-images img { max-width:min(240px,100%); max-height:220px; object-fit:contain; border-radius:12px; border:1px solid var(--border); }
+.download-file {
+  display:block; margin-top:12px; padding:9px 13px; border-radius:9px;
+  border:1px solid #75622a; background:#2a2618; color:var(--yellow2);
+  font:600 12px "DM Sans",sans-serif;
+}
+.download-file:hover { background:#39311b; }
