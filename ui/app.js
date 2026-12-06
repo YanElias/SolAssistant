@@ -10,7 +10,7 @@ const modelStatus = $("#modelStatus");
 
 let chats = JSON.parse(localStorage.getItem("sol-ai-chats") || "[]");
 let currentChatId = null;
-let waiting = false;
+let waiting = false;\nlet pendingImages = [];
 
 function saveChats() {
   localStorage.setItem("sol-ai-chats", JSON.stringify(chats));
@@ -93,7 +93,7 @@ function render() {
   renderMessages();
 }
 
-function addMessage(role, content) {
+function addMessage(role, content, images = []) {
   const wrapper = document.createElement("div");
   wrapper.className = "message " + role;
 
@@ -113,6 +113,22 @@ function addMessage(role, content) {
   text.textContent = content;
 
   contentWrapper.append(name, text);
+
+  if (images.length) {
+    const gallery = document.createElement("div");
+    gallery.className = "message-images";
+    images.forEach(image => {
+      const img = document.createElement("img");
+      img.src = image.dataUrl;
+      img.alt = image.name || "Imagem enviada";
+      gallery.appendChild(img);
+    });
+    contentWrapper.appendChild(gallery);
+  }
+
+  if (role === "assistant") {
+    addDownloadLinks(contentWrapper, content);
+  }
   wrapper.append(avatar, contentWrapper);
   messagesElement.appendChild(wrapper);
 
@@ -173,7 +189,8 @@ async function sendMessage(text) {
 
   const chat = getCurrentChat();
 
-  chat.messages.push({ role: "user", content: text });
+  const imagesToSend = pendingImages.slice();
+  chat.messages.push({ role: "user", content: text || (imagesToSend.length ? "Analise esta imagem." : ""), images: imagesToSend });
 
   if (chat.messages.length === 1) {
     chat.title = text.length > 27 ? text.slice(0, 27) + "..." : text;
@@ -251,6 +268,78 @@ input.addEventListener("input", () => {
   input.style.height = "auto";
   input.style.height = Math.min(input.scrollHeight, 160) + "px";
 });
+
+function renderAttachmentPreview() {
+  const preview = $("#attachmentPreview");
+  preview.innerHTML = "";
+  pendingImages.forEach((image, index) => {
+    const item = document.createElement("div");
+    item.className = "attachment-chip";
+    const img = document.createElement("img");
+    img.src = image.dataUrl;
+    const label = document.createElement("span");
+    label.textContent = image.name;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.addEventListener("click", () => {
+      pendingImages.splice(index, 1);
+      renderAttachmentPreview();
+    });
+    item.append(img, label, remove);
+    preview.appendChild(item);
+  });
+}
+
+$("#attachButton").addEventListener("click", () => $("#imageInput").click());
+$("#imageInput").addEventListener("change", async event => {
+  const files = Array.from(event.target.files || []);
+  for (const file of files) {
+    if (!file.type.startsWith("image/")) continue;
+    if (file.size > 5 * 1024 * 1024) {
+      alert(file.name + " é maior que 5 MB.");
+      continue;
+    }
+    if (pendingImages.length >= 4) {
+      alert("Você pode anexar até 4 imagens por mensagem.");
+      break;
+    }
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    pendingImages.push({ name: file.name, dataUrl, data: String(dataUrl).split(",")[1] });
+  }
+  event.target.value = "";
+  renderAttachmentPreview();
+});
+
+function addDownloadLinks(container, content) {
+  const blocks = [...content.matchAll(/```([^\n`]*)\n([\s\S]*?)```/g)];
+  blocks.forEach((match, index) => {
+    const header = match[1].trim();
+    const code = match[2].replace(/\n$/, "");
+    const filenameMatch = header.match(/(?:filename|file|nome)=([^\s]+)/i);
+    const extension = (header.split(/\s+/)[0] || "txt").replace(/[^a-z0-9]/gi, "") || "txt";
+    const filename = filenameMatch?.[1] || ("sol-arquivo-" + (index + 1) + "." + extension);
+    const button = document.createElement("button");
+    button.className = "download-file";
+    button.type = "button";
+    button.textContent = "↓ Baixar " + filename;
+    button.addEventListener("click", () => {
+      const blob = new Blob([code], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.click();
+      URL.revokeObjectURL(url);
+    });
+    container.appendChild(button);
+  });
+}
 
 $("#newChat").addEventListener("click", createChat);
 
