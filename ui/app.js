@@ -10,7 +10,8 @@ const modelStatus = $("#modelStatus");
 
 let chats = JSON.parse(localStorage.getItem("sol-ai-chats") || "[]");
 let currentChatId = null;
-let waiting = false;\nlet pendingImages = [];
+let waiting = false;
+let pendingImages = [];
 
 function saveChats() {
   localStorage.setItem("sol-ai-chats", JSON.stringify(chats));
