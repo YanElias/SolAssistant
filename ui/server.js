@@ -139,9 +139,10 @@ const server = http.createServer(async (req, res) => {
           model: selectedModel,
           messages,
           stream: false,
-          options: { num_ctx: hasImages ? 4096 : 4096 }
+          options: { num_ctx: hasImages ? 2048 : 2048 },
+          keep_alive: "10m"
         }),
-        signal: AbortSignal.any([chatController.signal, AbortSignal.timeout(60000)])
+        signal: AbortSignal.any([chatController.signal, AbortSignal.timeout(180000)])
       });
 
       const data = await response.json();
@@ -157,7 +158,7 @@ const server = http.createServer(async (req, res) => {
       if (res.destroyed || res.writableEnded) return;
       sendJSON(res, error.name === "TimeoutError" ? 504 : 500, {
         error: error.name === "TimeoutError"
-          ? "O Ollama demorou mais de 60 segundos. Confira se o modelo está instalado e se há memória RAM disponível."
+          ? "O Ollama demorou mais de 3 minutos. Confira se o modelo está instalado e se há memória RAM disponível."
           : error.message || "Não foi possível conectar ao Ollama."
       });
     }
