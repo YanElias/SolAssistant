@@ -82,7 +82,8 @@ function renderMessages() {
       message.role,
       message.role === "assistant"
         ? ensureSun(message.content)
-        : message.content
+        : message.content,
+      message.images || []
     );
   });
 
@@ -211,7 +212,13 @@ async function sendMessage(text) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        messages: chat.messages
+        messages: chat.messages.map(message => ({
+          role: message.role,
+          content: message.content,
+          ...(message.images?.length
+            ? { images: message.images.map(image => image.data) }
+            : {})
+        }))
       })
     });
 
