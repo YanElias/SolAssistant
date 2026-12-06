@@ -91,9 +91,11 @@
 
       <footer class="composer-area">
         <form class="composer" id="chatForm">
+          <div class="attachment-preview" id="attachmentPreview"></div>
           <textarea id="messageInput" rows="1" placeholder="Converse com a Sol..." autocomplete="off"></textarea>
+          <input id="imageInput" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
           <div class="composer-bottom">
-            <div class="composer-hint">
+            <div class="composer-actions"><button class="attach-button" type="button" id="attachButton" title="Anexar imagens">＋</button><div class="composer-hint">
               <span class="tiny-sun">☀️</span>
               <span>Sol AI · Modelo local</span>
             </div>
