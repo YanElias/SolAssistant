@@ -126,7 +126,7 @@ function showTyping() {
 
   const avatar = document.createElement("div");
   avatar.className = "avatar";
-  avatar.textContent = "☀";
+  avatar.textContent = "☀️";
 
   const content = document.createElement("div");
   content.className = "message-content";
