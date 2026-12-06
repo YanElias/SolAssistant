@@ -53,6 +53,45 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === "GET" && url.pathname === "/api/generate-image") {
+    const prompt = (url.searchParams.get("prompt") || "").trim().slice(0, 700);
+    const width = Math.min(1024, Math.max(512, Number(url.searchParams.get("width")) || 768));
+    const height = Math.min(1024, Math.max(512, Number(url.searchParams.get("height")) || 768));
+    if (!prompt) return sendJSON(res, 400, { error: "Escreva uma descrição para a imagem." });
+
+    try {
+      const imageUrl = new URL("https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt));
+      imageUrl.searchParams.set("width", String(width));
+      imageUrl.searchParams.set("height", String(height));
+      imageUrl.searchParams.set("nologo", "true");
+      imageUrl.searchParams.set("seed", String(Math.floor(Math.random() * 2147483647)));
+      const imageResponse = await fetch(imageUrl, { signal: AbortSignal.timeout(90000) });
+      if (!imageResponse.ok) {
+        const detail = await imageResponse.text().catch(() => "");
+        return sendJSON(res, imageResponse.status, {
+          error: imageResponse.status === 429 || imageResponse.status === 402
+            ? "O gerador gratuito está no limite de uso. Aguarde um pouco e tente novamente."
+            : "O serviço de imagens retornou um erro. " + detail.slice(0, 180)
+        });
+      }
+      const image = Buffer.from(await imageResponse.arrayBuffer());
+      res.writeHead(200, {
+        "Content-Type": imageResponse.headers.get("content-type") || "image/jpeg",
+        "Content-Length": image.length,
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff"
+      });
+      res.end(image);
+    } catch (error) {
+      sendJSON(res, 502, {
+        error: error.name === "TimeoutError"
+          ? "O gerador demorou demais para responder. Tente novamente."
+          : "Não foi possível acessar o gerador de imagens: " + error.message
+      });
+    }
+    return;
+  }
+
   if (req.method === "POST" && url.pathname === "/api/chat") {
     try {
       const body = await readBody(req);
@@ -76,14 +115,29 @@ const server = http.createServer(async (req, res) => {
           ...(Array.isArray(m.images) && m.images.length ? { images: m.images.filter(image => typeof image === "string").slice(0, 4) } : {})
         }));
 
+      if (hasImages) {
+        const tagsResponse = await fetch(`${OLLAMA_URL}/api/tags`, { signal: AbortSignal.timeout(8000) });
+        const tags = tagsResponse.ok ? await tagsResponse.json() : { models: [] };
+        const available = (tags.models || []).some(model =>
+          model.name === selectedModel || model.name.startsWith(selectedModel + ":")
+        );
+        if (!available) {
+          return sendJSON(res, 400, {
+            error: `O modelo de visão "${selectedModel}" não está instalado. Execute no terminal: ollama pull ${selectedModel}`
+          });
+        }
+      }
+
       const response = await fetch(`${OLLAMA_URL}/api/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           model: selectedModel,
           messages,
-          stream: false
-        })
+          stream: false,
+          options: { num_ctx: hasImages ? 4096 : 4096 }
+        }),
+        signal: AbortSignal.timeout(120000)
       });
 
       const data = await response.json();
@@ -96,8 +150,10 @@ const server = http.createServer(async (req, res) => {
 
       sendJSON(res, 200, data);
     } catch (error) {
-      sendJSON(res, 500, {
-        error: error.message || "Não foi possível conectar ao Ollama."
+      sendJSON(res, error.name === "TimeoutError" ? 504 : 500, {
+        error: error.name === "TimeoutError"
+          ? "O Ollama demorou mais de 2 minutos. Confira se o modelo está instalado e se há memória RAM disponível."
+          : error.message || "Não foi possível conectar ao Ollama."
       });
     }
 
