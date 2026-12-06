@@ -94,6 +94,7 @@
           <div class="attachment-preview" id="attachmentPreview"></div>
           <textarea id="messageInput" rows="1" placeholder="Converse com a Sol..." autocomplete="off"></textarea>
           <input id="imageInput" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+          <button class="tool-button" type="button" id="openImageStudio" title="Gerar imagem">✦ <span>Criar imagem</span></button>
           <div class="composer-bottom">
             <div class="composer-actions"><button class="attach-button" type="button" id="attachButton" title="Anexar imagens">＋</button><div class="composer-hint">
               <span class="tiny-sun">☀️</span>
@@ -109,6 +110,30 @@
     </main>
   </div>
 
+  <div class="modal-backdrop" id="imageStudio" aria-hidden="true">
+    <section class="image-studio" role="dialog" aria-modal="true" aria-labelledby="imageStudioTitle">
+      <div class="studio-header">
+        <div><span class="studio-kicker">ESTÚDIO CRIATIVO</span><h2 id="imageStudioTitle">Gerador de imagens</h2><p>Descreva sua ideia e transforme-a em imagem.</p></div>
+        <button class="icon-button" type="button" id="closeImageStudio" aria-label="Fechar">×</button>
+      </div>
+      <label class="studio-label" for="imagePrompt">O que vamos criar?</label>
+      <textarea id="imagePrompt" rows="4" maxlength="700" placeholder="Ex.: Um pequeno robô amarelo explorando uma floresta mágica, arte digital detalhada..."></textarea>
+      <div class="studio-controls">
+        <label>Formato
+          <select id="imageRatio">
+            <option value="square">Quadrado · 1:1</option>
+            <option value="landscape">Paisagem · 16:9</option>
+            <option value="portrait">Retrato · 9:16</option>
+          </select>
+        </label>
+        <button class="generate-image-button" id="generateImageButton" type="button">✦ Gerar imagem</button>
+      </div>
+      <div class="image-result" id="imageResult">
+        <div class="image-empty"><span>✧</span><strong>Sua criação aparecerá aqui</strong><small>Use uma descrição clara para um resultado melhor.</small></div>
+      </div>
+      <div class="studio-footnote">Geração online gratuita por serviço externo. A disponibilidade e os limites podem mudar.</div>
+    </section>
+  </div>
   <script src="app.js"></script>
 </body>
 </html>
