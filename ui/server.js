@@ -32,8 +32,8 @@ async function readBody(req) {
   for await (const chunk of req) {
     body += chunk;
 
-    if (body.length > 2 * 1024 * 1024) {
-      throw new Error("Mensagem muito grande.");
+    if (body.length > 30 * 1024 * 1024) {
+      throw new Error("Envio muito grande. Limite de 30 MB.");
     }
   }
 
@@ -61,7 +61,7 @@ const server = http.createServer(async (req, res) => {
         return sendJSON(res, 400, { error: "Mensagens inválidas." });
       }
 
-      const messages = body.messages
+      const hasImages = body.messages.some(m => Array.isArray(m?.images) && m.images.length > 0);\n      const selectedModel = hasImages ? (process.env.SOL_VISION_MODEL || "qwen2.5vl:3b") : MODEL;\n\n      const messages = body.messages
         .filter(m =>
           m &&
           ["user", "assistant"].includes(m.role) &&
@@ -76,7 +76,7 @@ const server = http.createServer(async (req, res) => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: MODEL,
+          model: selectedModel,
           messages,
           stream: false
         })
