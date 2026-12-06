@@ -415,7 +415,7 @@ async function sendMessage(text) {
   cancelButton.hidden = false;
   showTyping();
   activeChatController = new AbortController();
-  const requestTimeout = setTimeout(() => activeChatController?.abort(), 65000);
+  const requestTimeout = setTimeout(() => activeChatController?.abort(), 185000);
 
   try {
     const response = await fetch("/api/chat", {
@@ -456,7 +456,7 @@ async function sendMessage(text) {
     saveChats();
   } catch (error) {
     const reason = error.name === "AbortError"
-      ? "A operação foi cancelada ou passou de 65 segundos. Tente novamente; se enviou uma imagem, confirme se o modelo de visão está instalado com: ollama pull qwen2.5vl:3b"
+      ? "A operação foi cancelada ou passou de 3 minutos. Tente novamente; se enviou uma imagem, confirme se o modelo de visão está instalado com: ollama pull qwen2.5vl:3b"
       : error.message;
     chat.messages.push({
       role: "assistant",
