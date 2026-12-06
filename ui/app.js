@@ -12,6 +12,8 @@ let chats = JSON.parse(localStorage.getItem("sol-ai-chats") || "[]");
 let currentChatId = null;
 let waiting = false;
 let pendingImages = [];
+let activeChatController = null;
+const cancelButton = $("#cancelButton");
 
 function saveChats() {
   localStorage.setItem("sol-ai-chats", JSON.stringify(chats));
@@ -410,13 +412,14 @@ async function sendMessage(text) {
 
   waiting = true;
   sendButton.disabled = true;
+  cancelButton.hidden = false;
   showTyping();
+  activeChatController = new AbortController();
+  const requestTimeout = setTimeout(() => activeChatController?.abort(), 65000);
 
   try {
-    const controller = new AbortController();
-    const requestTimeout = setTimeout(() => controller.abort(), 130000);
     const response = await fetch("/api/chat", {
-      signal: controller.signal,
+      signal: activeChatController.signal,
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -431,7 +434,6 @@ async function sendMessage(text) {
     });
 
     const data = await response.json();
-    clearTimeout(requestTimeout);
 
     if (!response.ok) {
       throw new Error(data.error || "Erro ao conversar com a Sol.");
@@ -454,7 +456,7 @@ async function sendMessage(text) {
     saveChats();
   } catch (error) {
     const reason = error.name === "AbortError"
-      ? "A análise passou de 2 minutos e foi interrompida para não ficar carregando para sempre. Confira se o modelo de visão está instalado com: ollama pull qwen2.5vl:3b"
+      ? "A operação foi cancelada ou passou de 65 segundos. Tente novamente; se enviou uma imagem, confirme se o modelo de visão está instalado com: ollama pull qwen2.5vl:3b"
       : error.message;
     chat.messages.push({
       role: "assistant",
@@ -465,12 +467,17 @@ async function sendMessage(text) {
     last.content = ensureSun(last.content);
     saveChats();
   } finally {
+    clearTimeout(requestTimeout);
+    activeChatController = null;
     waiting = false;
     sendButton.disabled = false;
+    cancelButton.hidden = true;
     render();
     input.focus();
   }
 }
+
+cancelButton.addEventListener("click", () => activeChatController?.abort());
 
 $("#chatForm").addEventListener("submit", event => {
   event.preventDefault();
