@@ -139,7 +139,7 @@ const server = http.createServer(async (req, res) => {
           model: selectedModel,
           messages,
           stream: false,
-          options: { num_ctx: hasImages ? 2048 : 2048 },
+          options: { num_ctx: hasImages ? 4096 : 4096 },
           keep_alive: "10m"
         }),
         signal: AbortSignal.any([chatController.signal, AbortSignal.timeout(180000)])
