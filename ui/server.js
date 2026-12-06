@@ -93,6 +93,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "POST" && url.pathname === "/api/chat") {
+    const chatController = new AbortController();
+    res.on("close", () => {
+      if (!res.writableEnded) chatController.abort();
+    });
     try {
       const body = await readBody(req);
 
@@ -116,7 +120,7 @@ const server = http.createServer(async (req, res) => {
         }));
 
       if (hasImages) {
-        const tagsResponse = await fetch(`${OLLAMA_URL}/api/tags`, { signal: AbortSignal.timeout(8000) });
+        const tagsResponse = await fetch(`${OLLAMA_URL}/api/tags`, { signal: AbortSignal.timeout(6000) });
         const tags = tagsResponse.ok ? await tagsResponse.json() : { models: [] };
         const available = (tags.models || []).some(model =>
           model.name === selectedModel || model.name.startsWith(selectedModel + ":")
@@ -137,7 +141,7 @@ const server = http.createServer(async (req, res) => {
           stream: false,
           options: { num_ctx: hasImages ? 4096 : 4096 }
         }),
-        signal: AbortSignal.timeout(120000)
+        signal: AbortSignal.any([chatController.signal, AbortSignal.timeout(60000)])
       });
 
       const data = await response.json();
@@ -150,9 +154,10 @@ const server = http.createServer(async (req, res) => {
 
       sendJSON(res, 200, data);
     } catch (error) {
+      if (res.destroyed || res.writableEnded) return;
       sendJSON(res, error.name === "TimeoutError" ? 504 : 500, {
         error: error.name === "TimeoutError"
-          ? "O Ollama demorou mais de 2 minutos. Confira se o modelo está instalado e se há memória RAM disponível."
+          ? "O Ollama demorou mais de 60 segundos. Confira se o modelo está instalado e se há memória RAM disponível."
           : error.message || "Não foi possível conectar ao Ollama."
       });
     }
