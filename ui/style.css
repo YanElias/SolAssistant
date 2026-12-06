@@ -323,3 +323,7 @@ button { cursor: pointer; }
   .image-studio { padding: 19px; }
   .studio-controls { flex-direction: column; align-items: stretch; }
 }
+
+.cancel-button { width: 39px; height: 39px; margin-right: 7px; border: 1px solid #76504a; border-radius: 12px; background: #35211e; color: #ffb1a8; font-size: 22px; font-weight: 700; }
+.cancel-button:hover { background: #4a2924; }
+.cancel-button[hidden] { display: none; }
