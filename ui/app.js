@@ -183,7 +183,7 @@ async function checkConnection() {
 async function sendMessage(text) {
   text = text.trim();
 
-  if (!text || waiting) return;
+  if ((!text && pendingImages.length === 0) || waiting) return;
 
   if (!currentChatId) createChat();
 
