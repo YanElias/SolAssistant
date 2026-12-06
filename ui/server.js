@@ -61,7 +61,10 @@ const server = http.createServer(async (req, res) => {
         return sendJSON(res, 400, { error: "Mensagens inválidas." });
       }
 
-      const hasImages = body.messages.some(m => Array.isArray(m?.images) && m.images.length > 0);\n      const selectedModel = hasImages ? (process.env.SOL_VISION_MODEL || "qwen2.5vl:3b") : MODEL;\n\n      const messages = body.messages
+      const hasImages = body.messages.some(m => Array.isArray(m?.images) && m.images.length > 0);
+      const selectedModel = hasImages ? (process.env.SOL_VISION_MODEL || "qwen2.5vl:3b") : MODEL;
+
+      const messages = body.messages
         .filter(m =>
           m &&
           ["user", "assistant"].includes(m.role) &&
@@ -69,7 +72,8 @@ const server = http.createServer(async (req, res) => {
         )
         .map(m => ({
           role: m.role,
-          content: m.content
+          content: m.content,
+          ...(Array.isArray(m.images) && m.images.length ? { images: m.images.filter(image => typeof image === "string").slice(0, 4) } : {})
         }));
 
       const response = await fetch(`${OLLAMA_URL}/api/chat`, {
