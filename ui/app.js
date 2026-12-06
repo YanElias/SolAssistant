@@ -103,7 +103,7 @@ function renderInline(parent, source) {
     if (match.index > last) parent.appendChild(document.createTextNode(source.slice(last, match.index)));
     const token = match[0];
     let node;
-    if (token.startsWith("`")) {
+    if (token.startsWith("\`")) {
       node = document.createElement("code");
       node.textContent = token.slice(1, -1);
     } else if (token.startsWith("**")) {
@@ -144,52 +144,139 @@ function renderMarkdown(container, markdown) {
     container.appendChild(p);
     paragraph = [];
   };
+
   const closeList = () => {
-    if (list) { container.appendChild(list); list = null; }
+    if (list) {
+      container.appendChild(list);
+      list = null;
+    }
   };
 
-  for (const line of lines) {
+  const flushCode = () => {
+    const shell = document.createElement("div");
+    shell.className = "code-block";
+    const toolbar = document.createElement("div");
+    toolbar.className = "code-toolbar";
+    const language = document.createElement("span");
+    language.className = "code-language";
+    language.textContent = codeLanguage || "código";
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "copy-code";
+    copy.textContent = "Copiar código";
+    const pre = document.createElement("pre");
+    const code = document.createElement("code");
+    code.textContent = codeLines.join("\n");
+    if (codeLanguage) code.className = "language-" + codeLanguage.replace(/[^a-z0-9_-]/gi, "");
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        copy.textContent = "Copiado!";
+        setTimeout(() => copy.textContent = "Copiar código", 1400);
+      } catch {
+        copy.textContent = "Não foi possível copiar";
+      }
+    });
+    toolbar.append(language, copy);
+    pre.appendChild(code);
+    shell.append(toolbar, pre);
+    container.appendChild(shell);
+    codeLines = null;
+    codeLanguage = "";
+  };
+
+  const isTableRow = line => /^\s*\|.*\|\s*$/.test(line);
+  const isTableDivider = line => /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line);
+  const makeTable = rows => {
+    const table = document.createElement("table");
+    const head = document.createElement("thead");
+    const body = document.createElement("tbody");
+    const cells = row => row.trim().replace(/^\||\|$/g, "").split("|").map(cell => cell.trim());
+    const headers = cells(rows[0]);
+    const headerRow = document.createElement("tr");
+    headers.forEach(value => {
+      const th = document.createElement("th");
+      renderInline(th, value);
+      headerRow.appendChild(th);
+    });
+    head.appendChild(headerRow);
+    rows.slice(2).forEach(row => {
+      const tr = document.createElement("tr");
+      cells(row).forEach((value, index) => {
+        const td = document.createElement("td");
+        renderInline(td, value);
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+    table.append(head, body);
+    container.appendChild(table);
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
     const fence = line.match(/^\`\`\`(.*)$/);
+
     if (fence) {
-      flushParagraph(); closeList();
-      if (codeLines) {
-        const pre = document.createElement("pre");
-        const code = document.createElement("code");
-        if (codeLanguage) code.className = "language-" + codeLanguage.replace(/[^a-z0-9_-]/gi, "");
-        code.textContent = codeLines.join("\n");
-        pre.appendChild(code);
-        container.appendChild(pre);
-        codeLines = null;
-        codeLanguage = "";
-      } else {
+      flushParagraph();
+      closeList();
+      if (codeLines) flushCode();
+      else {
         codeLines = [];
         codeLanguage = fence[1].trim().split(/\s+/)[0] || "";
       }
       continue;
     }
-    if (codeLines) { codeLines.push(line); continue; }
-    if (!line.trim()) { flushParagraph(); closeList(); continue; }
+
+    if (codeLines) {
+      codeLines.push(line);
+      continue;
+    }
+
+    if (isTableRow(line) && i + 1 < lines.length && isTableDivider(lines[i + 1])) {
+      flushParagraph();
+      closeList();
+      const rows = [line, lines[i + 1]];
+      i += 2;
+      while (i < lines.length && isTableRow(lines[i])) rows.push(lines[i++]);
+      i--;
+      makeTable(rows);
+      continue;
+    }
+
+    if (!line.trim()) {
+      flushParagraph();
+      closeList();
+      continue;
+    }
+
     if (/^\s*(---|___|\*\*\*)\s*$/.test(line)) {
-      flushParagraph(); closeList();
+      flushParagraph();
+      closeList();
       container.appendChild(document.createElement("hr"));
       continue;
     }
-    const heading = line.match(/^(#{1,3})\s+(.+)$/);
+
+    const heading = line.match(/^(#{1,6})\s+(.+)$/);
     if (heading) {
-      flushParagraph(); closeList();
-      const h = document.createElement("h" + heading[1].length);
+      flushParagraph();
+      closeList();
+      const h = document.createElement("h" + Math.min(heading[1].length, 6));
       renderInline(h, heading[2]);
       container.appendChild(h);
       continue;
     }
+
     const quote = line.match(/^>\s?(.*)$/);
     if (quote) {
-      flushParagraph(); closeList();
+      flushParagraph();
+      closeList();
       const block = document.createElement("blockquote");
       renderInline(block, quote[1]);
       container.appendChild(block);
       continue;
     }
+
     const bullet = line.match(/^\s*[-*+]\s+(.+)$/);
     const numbered = line.match(/^\s*\d+[.)]\s+(.+)$/);
     if (bullet || numbered) {
@@ -204,20 +291,15 @@ function renderMarkdown(container, markdown) {
       list.appendChild(item);
       continue;
     }
+
     closeList();
     paragraph.push(line.trim());
   }
+
   flushParagraph();
   closeList();
-  if (codeLines) {
-    const pre = document.createElement("pre");
-    const code = document.createElement("code");
-    code.textContent = codeLines.join("\n");
-    pre.appendChild(code);
-    container.appendChild(pre);
-  }
+  if (codeLines) flushCode();
 }
-
 function addMessage(role, content, images = []) {
   const wrapper = document.createElement("div");
   wrapper.className = "message " + role;
