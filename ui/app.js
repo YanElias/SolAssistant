@@ -413,7 +413,10 @@ async function sendMessage(text) {
   showTyping();
 
   try {
+    const controller = new AbortController();
+    const requestTimeout = setTimeout(() => controller.abort(), 130000);
     const response = await fetch("/api/chat", {
+      signal: controller.signal,
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -428,6 +431,7 @@ async function sendMessage(text) {
     });
 
     const data = await response.json();
+    clearTimeout(requestTimeout);
 
     if (!response.ok) {
       throw new Error(data.error || "Erro ao conversar com a Sol.");
@@ -449,9 +453,12 @@ async function sendMessage(text) {
 
     saveChats();
   } catch (error) {
+    const reason = error.name === "AbortError"
+      ? "A análise passou de 2 minutos e foi interrompida para não ficar carregando para sempre. Confira se o modelo de visão está instalado com: ollama pull qwen2.5vl:3b"
+      : error.message;
     chat.messages.push({
       role: "assistant",
-      content: "Não consegui conversar com o Ollama. Verifique se ele está funcionando e tente novamente. Erro: " + error.message
+      content: "Não consegui conversar com o Ollama. " + reason
     });
 
     const last = chat.messages[chat.messages.length - 1];
@@ -504,6 +511,27 @@ function renderAttachmentPreview() {
   });
 }
 
+async function compressImage(file) {
+  const source = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+  const image = await new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = source;
+  });
+  const scale = Math.min(1, 1280 / Math.max(image.width, image.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(image.width * scale));
+  canvas.height = Math.max(1, Math.round(image.height * scale));
+  canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.82);
+}
+
 $("#attachButton").addEventListener("click", () => $("#imageInput").click());
 $("#imageInput").addEventListener("change", async event => {
   const files = Array.from(event.target.files || []);
@@ -517,12 +545,7 @@ $("#imageInput").addEventListener("change", async event => {
       alert("Você pode anexar até 4 imagens por mensagem.");
       break;
     }
-    const dataUrl = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
+    const dataUrl = await compressImage(file);
     pendingImages.push({ name: file.name, dataUrl, data: String(dataUrl).split(",")[1] });
   }
   event.target.value = "";
@@ -553,6 +576,81 @@ function addDownloadLinks(container, content) {
     container.appendChild(button);
   });
 }
+
+// Image Studio
+const imageStudio = $("#imageStudio");
+const imagePrompt = $("#imagePrompt");
+const imageResult = $("#imageResult");
+const generateImageButton = $("#generateImageButton");
+
+$("#openImageStudio").addEventListener("click", () => {
+  imageStudio.classList.add("open");
+  imageStudio.setAttribute("aria-hidden", "false");
+  imagePrompt.focus();
+});
+$("#closeImageStudio").addEventListener("click", closeImageStudio);
+imageStudio.addEventListener("click", event => {
+  if (event.target === imageStudio) closeImageStudio();
+});
+function closeImageStudio() {
+  imageStudio.classList.remove("open");
+  imageStudio.setAttribute("aria-hidden", "true");
+}
+generateImageButton.addEventListener("click", async () => {
+  const prompt = imagePrompt.value.trim();
+  if (!prompt) {
+    imagePrompt.focus();
+    imagePrompt.placeholder = "Escreva uma descrição antes de gerar...";
+    return;
+  }
+  const dimensions = {
+    square: [768, 768],
+    landscape: [1024, 576],
+    portrait: [576, 1024]
+  }[$("#imageRatio").value];
+  generateImageButton.disabled = true;
+  generateImageButton.textContent = "Gerando...";
+  imageResult.innerHTML = '<div class="image-loading"><span class="loading-orbit"></span><strong>Criando sua imagem...</strong><small>Isso pode levar alguns segundos.</small></div>';
+  try {
+    const params = new URLSearchParams({ prompt, width: dimensions[0], height: dimensions[1] });
+    const response = await fetch("/api/generate-image?" + params.toString(), { signal: AbortSignal.timeout(100000) });
+    const contentType = response.headers.get("content-type") || "";
+    if (!response.ok || !contentType.startsWith("image/")) {
+      let message = "O serviço de imagens não conseguiu gerar essa imagem.";
+      if (contentType.includes("application/json")) {
+        const error = await response.json();
+        message = error.error || message;
+      }
+      throw new Error(message);
+    }
+    const blob = await response.blob();
+    const imageUrl = URL.createObjectURL(blob);
+    imageResult.innerHTML = "";
+    const image = document.createElement("img");
+    image.src = imageUrl;
+    image.alt = prompt;
+    const actions = document.createElement("div");
+    actions.className = "image-result-actions";
+    const download = document.createElement("a");
+    download.href = imageUrl;
+    download.download = "sol-imagem-" + Date.now() + ".jpg";
+    download.className = "download-file";
+    download.textContent = "↓ Baixar imagem";
+    actions.appendChild(download);
+    imageResult.append(image, actions);
+  } catch (error) {
+    imageResult.innerHTML = "";
+    const message = document.createElement("p");
+    message.className = "image-error";
+    message.textContent = error.name === "TimeoutError"
+      ? "A geração demorou demais. Tente novamente mais tarde."
+      : error.message;
+    imageResult.appendChild(message);
+  } finally {
+    generateImageButton.disabled = false;
+    generateImageButton.textContent = "✦ Gerar imagem";
+  }
+});
 
 $("#newChat").addEventListener("click", createChat);
 
