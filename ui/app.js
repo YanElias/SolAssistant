@@ -571,7 +571,7 @@ function addDownloadLinks(container, content) {
       link.href = url;
       link.download = filename;
       link.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
     });
     container.appendChild(button);
   });
