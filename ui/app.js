@@ -95,7 +95,129 @@ function render() {
   renderMessages();
 }
 
-function addMessage(role, content, images = []) {
+
+function renderInline(parent, source) {
+  const pattern = /(\`[^\`]+\`|\*\*[^*]+\*\*|\*[^*]+\*|~~[^~]+~~|\[[^\]]+\]\(https?:\/\/[^\s)]+\))/g;
+  let last = 0;
+  for (const match of source.matchAll(pattern)) {
+    if (match.index > last) parent.appendChild(document.createTextNode(source.slice(last, match.index)));
+    const token = match[0];
+    let node;
+    if (token.startsWith("`")) {
+      node = document.createElement("code");
+      node.textContent = token.slice(1, -1);
+    } else if (token.startsWith("**")) {
+      node = document.createElement("strong");
+      node.textContent = token.slice(2, -2);
+    } else if (token.startsWith("~~")) {
+      node = document.createElement("del");
+      node.textContent = token.slice(2, -2);
+    } else if (token.startsWith("*")) {
+      node = document.createElement("em");
+      node.textContent = token.slice(1, -1);
+    } else {
+      const parts = token.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+      node = document.createElement("a");
+      node.textContent = parts[1];
+      node.href = parts[2];
+      node.target = "_blank";
+      node.rel = "noopener noreferrer";
+    }
+    parent.appendChild(node);
+    last = match.index + token.length;
+  }
+  if (last < source.length) parent.appendChild(document.createTextNode(source.slice(last)));
+}
+
+function renderMarkdown(container, markdown) {
+  container.innerHTML = "";
+  const lines = String(markdown || "").replace(/\r/g, "").split("\n");
+  let paragraph = [];
+  let list = null;
+  let codeLines = null;
+  let codeLanguage = "";
+
+  const flushParagraph = () => {
+    if (!paragraph.length) return;
+    const p = document.createElement("p");
+    renderInline(p, paragraph.join(" "));
+    container.appendChild(p);
+    paragraph = [];
+  };
+  const closeList = () => {
+    if (list) { container.appendChild(list); list = null; }
+  };
+
+  for (const line of lines) {
+    const fence = line.match(/^\`\`\`(.*)$/);
+    if (fence) {
+      flushParagraph(); closeList();
+      if (codeLines) {
+        const pre = document.createElement("pre");
+        const code = document.createElement("code");
+        if (codeLanguage) code.className = "language-" + codeLanguage.replace(/[^a-z0-9_-]/gi, "");
+        code.textContent = codeLines.join("\n");
+        pre.appendChild(code);
+        container.appendChild(pre);
+        codeLines = null;
+        codeLanguage = "";
+      } else {
+        codeLines = [];
+        codeLanguage = fence[1].trim().split(/\s+/)[0] || "";
+      }
+      continue;
+    }
+    if (codeLines) { codeLines.push(line); continue; }
+    if (!line.trim()) { flushParagraph(); closeList(); continue; }
+    if (/^\s*(---|___|\*\*\*)\s*$/.test(line)) {
+      flushParagraph(); closeList();
+      container.appendChild(document.createElement("hr"));
+      continue;
+    }
+    const heading = line.match(/^(#{1,3})\s+(.+)$/);
+    if (heading) {
+      flushParagraph(); closeList();
+      const h = document.createElement("h" + heading[1].length);
+      renderInline(h, heading[2]);
+      container.appendChild(h);
+      continue;
+    }
+    const quote = line.match(/^>\s?(.*)$/);
+    if (quote) {
+      flushParagraph(); closeList();
+      const block = document.createElement("blockquote");
+      renderInline(block, quote[1]);
+      container.appendChild(block);
+      continue;
+    }
+    const bullet = line.match(/^\s*[-*+]\s+(.+)$/);
+    const numbered = line.match(/^\s*\d+[.)]\s+(.+)$/);
+    if (bullet || numbered) {
+      flushParagraph();
+      const type = bullet ? "ul" : "ol";
+      if (!list || list.tagName.toLowerCase() !== type) {
+        closeList();
+        list = document.createElement(type);
+      }
+      const item = document.createElement("li");
+      renderInline(item, (bullet || numbered)[1]);
+      list.appendChild(item);
+      continue;
+    }
+    closeList();
+    paragraph.push(line.trim());
+  }
+  flushParagraph();
+  closeList();
+  if (codeLines) {
+    const pre = document.createElement("pre");
+    const code = document.createElement("code");
+    code.textContent = codeLines.join("\n");
+    pre.appendChild(code);
+    container.appendChild(pre);
+  }
+}
+\nfunction addMessage(role, content, images = []) {
   const wrapper = document.createElement("div");
   wrapper.className = "message " + role;
 
@@ -112,7 +234,7 @@ function addMessage(role, content, images = []) {
 
   const text = document.createElement("div");
   text.className = "message-text";
-  text.textContent = content;
+  renderMarkdown(text, content);
 
   contentWrapper.append(name, text);
 
