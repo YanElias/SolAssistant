@@ -433,20 +433,62 @@ async function sendMessage(text) {
       })
     });
 
-    const data = await response.json();
-
     if (!response.ok) {
-      throw new Error(data.error || "Erro ao conversar com a Sol.");
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || "Erro ao conversar com a Sol.");
     }
 
-    const answer = data.message?.content;
+    if (!response.body) {
+      throw new Error("Este navegador não oferece suporte à resposta em tempo real.");
+    }
 
-    if (!answer) {
+    // Troca o indicador de pensamento por uma mensagem que será atualizada em tempo real.
+    $("#typing")?.remove();
+    const assistantMessage = addMessage("assistant", "");
+    const assistantText = assistantMessage.querySelector(".message-text");
+    let answer = "";
+    let buffer = "";
+    const decoder = new TextDecoder();
+
+    const reader = response.body.getReader();
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\\n");
+      buffer = lines.pop() || "";
+
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const chunk = JSON.parse(line);
+        if (chunk.error) throw new Error(chunk.error);
+
+        const piece = chunk.message?.content || "";
+        if (piece) {
+          answer += piece;
+          renderMarkdown(assistantText, answer);
+          scrollToBottom();
+        }
+      }
+    }
+
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+      const finalChunk = JSON.parse(buffer);
+      if (finalChunk.error) throw new Error(finalChunk.error);
+      answer += finalChunk.message?.content || "";
+    }
+
+    if (!answer.trim()) {
       throw new Error("A Sol não retornou uma resposta.");
     }
 
-    // A proteção é aplicada ANTES de salvar e mostrar.
+    // O ☀️ é acrescentado somente quando a geração termina.
     const finalAnswer = ensureSun(answer);
+    renderMarkdown(assistantText, finalAnswer);
+    addDownloadLinks(assistantMessage.querySelector(".message-content"), finalAnswer);
 
     chat.messages.push({
       role: "assistant",
@@ -455,6 +497,11 @@ async function sendMessage(text) {
 
     saveChats();
   } catch (error) {
+    $("#typing")?.remove();
+    const partialMessage = messagesElement.querySelector(".message.assistant:last-child");
+    if (partialMessage && !chat.messages.some(message => message.role === "assistant" && partialMessage.querySelector(".message-text")?.textContent === message.content)) {
+      partialMessage.remove();
+    }
     const reason = error.name === "AbortError"
       ? "A operação foi cancelada ou passou de 3 minutos. Tente novamente; se enviou uma imagem, confirme se o modelo de visão está instalado com: ollama pull qwen2.5vl:3b"
       : error.message;
