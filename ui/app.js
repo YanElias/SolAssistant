@@ -476,38 +476,59 @@ async function sendMessage(text) {
     const assistantText = assistantMessage.querySelector(".message-text");
     let answer = "";
     let buffer = "";
+    let pendingText = "";
+    let receiving = true;
     const decoder = new TextDecoder();
 
-    const reader = response.body.getReader();
-
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() || "";
-
-      for (const line of lines) {
-        if (!line.trim()) continue;
-        const chunk = JSON.parse(line);
-        if (chunk.error) throw new Error(chunk.error);
-
-        const piece = chunk.message?.content || "";
-        if (piece) {
+    // Efeito de digitação: revela o texto gradualmente enquanto o Ollama gera.
+    const typingEffect = (async () => {
+      while (receiving || pendingText.length > 0) {
+        if (pendingText.length > 0) {
+          const amount = pendingText.length > 120 ? 5 : 2;
+          const piece = pendingText.slice(0, amount);
+          pendingText = pendingText.slice(amount);
           answer += piece;
           renderMarkdown(assistantText, answer);
           scrollToBottom();
+          await new Promise(resolve => setTimeout(resolve, 18));
+        } else {
+          await new Promise(resolve => setTimeout(resolve, 10));
         }
       }
+    })();
+
+    const reader = response.body.getReader();
+
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const chunk = JSON.parse(line);
+          if (chunk.error) throw new Error(chunk.error);
+
+          const piece = chunk.message?.content || "";
+          if (piece) pendingText += piece;
+        }
+      }
+
+      buffer += decoder.decode();
+      if (buffer.trim()) {
+        const finalChunk = JSON.parse(buffer);
+        if (finalChunk.error) throw new Error(finalChunk.error);
+        pendingText += finalChunk.message?.content || "";
+      }
+    } finally {
+      receiving = false;
     }
 
-    buffer += decoder.decode();
-    if (buffer.trim()) {
-      const finalChunk = JSON.parse(buffer);
-      if (finalChunk.error) throw new Error(finalChunk.error);
-      answer += finalChunk.message?.content || "";
-    }
+    await typingEffect;
 
     if (!answer.trim()) {
       throw new Error("A Sol não retornou uma resposta.");
