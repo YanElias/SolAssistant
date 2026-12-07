@@ -521,9 +521,11 @@ async function sendMessage(text) {
 
           if (chunk.search) {
             progress.querySelector(".progress-label").textContent =
-              chunk.search.count > 0
-                ? "Pesquisa concluída · " + chunk.search.count + " fontes"
-                : "Pesquisa sem resultados";
+              chunk.search.failed
+                ? "Pesquisa não encontrou fontes"
+                : chunk.search.count > 0
+                  ? "Pesquisa concluída · " + chunk.search.count + " fontes"
+                  : "Pesquisa sem resultados";
           }
 
           const piece = chunk.message?.content || "";
