@@ -635,13 +635,34 @@ $("#imageInput").addEventListener("change", async event => {
 });
 
 function addDownloadLinks(container, content) {
-  const blocks = [...content.matchAll(/```([^\n`]*)\n([\s\S]*?)```/g)];
+  const blocks = [...content.matchAll(/```([^\n`]*?)\n([\s\S]*?)```/g)];
+  const extensions = {
+    html: "html", htm: "html", css: "css", javascript: "js", js: "js",
+    typescript: "ts", ts: "ts", jsx: "jsx", tsx: "tsx", python: "py",
+    py: "py", java: "java", json: "json", bash: "sh", sh: "sh",
+    sql: "sql", xml: "xml", yaml: "yml", yml: "yml", markdown: "md",
+    md: "md", text: "txt", txt: "txt", gdscript: "gd", gd: "gd"
+  };
+  const defaults = {
+    html: "index.html", htm: "index.html", css: "style.css",
+    javascript: "script.js", js: "script.js", typescript: "script.ts",
+    ts: "script.ts", python: "main.py", py: "main.py", java: "Main.java",
+    json: "data.json", bash: "script.sh", sh: "script.sh", sql: "database.sql",
+    xml: "document.xml", yaml: "config.yml", yml: "config.yml",
+    markdown: "README.md", md: "README.md", text: "document.txt",
+    txt: "document.txt", gdscript: "main.gd", gd: "main.gd"
+  };
+
   blocks.forEach((match, index) => {
     const header = match[1].trim();
     const code = match[2].replace(/\n$/, "");
-    const filenameMatch = header.match(/(?:filename|file|nome)=([^\s]+)/i);
-    const extension = (header.split(/\s+/)[0] || "txt").replace(/[^a-z0-9]/gi, "") || "txt";
-    const filename = filenameMatch?.[1] || ("sol-arquivo-" + (index + 1) + "." + extension);
+    const language = (header.split(/\s+/)[0] || "txt").toLowerCase();
+    const named = header.match(/(?:filename|file|nome)\s*=\s*["']?([^\s"'\`]+)["']?/i);
+    const extension = extensions[language] || "txt";
+    let filename = named?.[1] || defaults[language] || ("arquivo-" + (index + 1) + "." + extension);
+    filename = filename.split(/[\\/]/).pop().replace(/[^\p{L}\p{N}._-]/gu, "_");
+    if (!filename.includes(".")) filename += "." + extension;
+
     const button = document.createElement("button");
     button.className = "download-file";
     button.type = "button";
