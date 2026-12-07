@@ -390,7 +390,7 @@ function showTyping() {
 
   const text = document.createElement("div");
   text.className = "typing";
-  text.textContent = "Sol está pensando...";
+  text.textContent = "Preparando resposta...";
 
   content.append(name, text);
   typing.append(avatar, content);
@@ -470,10 +470,16 @@ async function sendMessage(text) {
       throw new Error("Este navegador não oferece suporte à resposta em tempo real.");
     }
 
-    // Troca o indicador de pensamento por uma mensagem que será atualizada em tempo real.
+    // A mensagem começa a aparecer assim que o Ollama abre o fluxo.
     $("#typing")?.remove();
     const assistantMessage = addMessage("assistant", "");
     const assistantText = assistantMessage.querySelector(".message-text");
+    const assistantName = assistantMessage.querySelector(".message-name");
+    const progress = document.createElement("div");
+    progress.className = "response-progress";
+    progress.innerHTML = '<span class="progress-dot"></span><span class="progress-label">Pensando</span>';
+    assistantText.before(progress);
+    let hasStartedWriting = false;
     let answer = "";
     let buffer = "";
     let pendingText = "";
@@ -514,7 +520,14 @@ async function sendMessage(text) {
           if (chunk.error) throw new Error(chunk.error);
 
           const piece = chunk.message?.content || "";
-          if (piece) pendingText += piece;
+          if (piece) {
+            if (!hasStartedWriting) {
+              hasStartedWriting = true;
+              progress.classList.add("writing");
+              progress.querySelector(".progress-label").textContent = "Escrevendo resposta";
+            }
+            pendingText += piece;
+          }
         }
       }
 
@@ -536,6 +549,8 @@ async function sendMessage(text) {
 
     // O ☀️ é acrescentado somente quando a geração termina.
     const finalAnswer = ensureSun(answer);
+    progress.remove();
+    assistantName.textContent = "Sol";
     renderMarkdown(assistantText, finalAnswer);
     addDownloadLinks(assistantMessage.querySelector(".message-content"), finalAnswer);
 
@@ -548,6 +563,7 @@ async function sendMessage(text) {
   } catch (error) {
     $("#typing")?.remove();
     const partialMessage = messagesElement.querySelector(".message.assistant:last-child");
+    partialMessage?.querySelector(".response-progress")?.remove();
     if (partialMessage && !chat.messages.some(message => message.role === "assistant" && partialMessage.querySelector(".message-text")?.textContent === message.content)) {
       partialMessage.remove();
     }
