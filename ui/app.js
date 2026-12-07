@@ -519,6 +519,13 @@ async function sendMessage(text) {
           const chunk = JSON.parse(line);
           if (chunk.error) throw new Error(chunk.error);
 
+          if (chunk.search) {
+            progress.querySelector(".progress-label").textContent =
+              chunk.search.count > 0
+                ? "Pesquisa concluída · " + chunk.search.count + " fontes"
+                : "Pesquisa sem resultados";
+          }
+
           const piece = chunk.message?.content || "";
           if (piece) {
             if (!hasStartedWriting) {
