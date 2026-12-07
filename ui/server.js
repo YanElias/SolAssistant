@@ -45,7 +45,10 @@ async function readBody(req) {
 const { spawn } = require("child_process");
 
 function shouldSearch(query) {
-  return /\b(pesquise|pesquisar|pesquisa na internet|pesquisa na web|procure na internet|procure na web|busque na internet|busque na web|pesquisa online|pesquisar online|pesquise online|notícias de hoje|noticias de hoje|últimas notícias|ultimas noticias|mais recente|atualmente|hoje|agora|preço atual|preco atual|versão mais recente|versao mais recente)\b/i.test(query);
+  const text = String(query || "");
+  const explicit = /\b(pesquise|pesquisar|pesquisa na internet|pesquisa na web|procure na internet|procure na web|busque na internet|busque na web|pesquisa online|pesquisar online|pesquise online|notícias|noticias|novidades|lançamento|lancamento|lançou|lancou|mais recente|atualmente|hoje|agora|preço atual|preco atual|versão|versao|atualização|atualizacao|update|release|latest|new features)\b/i.test(text);
+  const asksMinecraftUpdates = /minecraft/i.test(text) && /\b(últim[ao]s?|ultim[ao]s?|atualizaç(?:ão|ões)|atualizac(?:ao|oes)|novidade|novidades|vers(?:ão|ões)|vers(?:ao|oes)|lançamento|lancamento|update|release|snapshot)\b/i.test(text);
+  return explicit || asksMinecraftUpdates;
 }
 
 function searchWeb(query) {
@@ -85,11 +88,18 @@ function buildSearchContext(query, results) {
   if (!results.length) return "PESQUISA NA INTERNET REALIZADA AGORA, MAS SEM RESULTADOS. A busca não encontrou páginas legíveis para: " + query + ". Você NÃO deve responder com lembranças antigas como se fossem atuais. Não invente uma versão, data ou fonte. Diga claramente que a busca não trouxe resultados suficientes.";
   const sources = results.map((item, index) => {
     const page = item.page_content
-      ? "\\nCONTEÚDO EXTRAÍDO DA PÁGINA (texto público):\\n" + item.page_content
-      : "\\nCONTEÚDO DA PÁGINA: não foi possível abrir; use o trecho do buscador com cautela.";
-    return (index + 1) + ". " + item.title + "\\nURL: " + item.url +
-      "\\nTrecho do buscador: " + (item.snippet || "Sem trecho.") + page;
-  }).join("\\n\\n");
+      ? "\
+CONTEÚDO EXTRAÍDO DA PÁGINA (texto público):\
+" + item.page_content
+      : "\
+CONTEÚDO DA PÁGINA: não foi possível abrir; use o trecho do buscador com cautela.";
+    return (index + 1) + ". " + item.title + "\
+URL: " + item.url +
+      "\
+Trecho do buscador: " + (item.snippet || "Sem trecho.") + page;
+  }).join("\
+\
+");
   return "PESQUISA NA INTERNET REALIZADA AGORA. A aplicação pesquisou a web e abriu até três páginas. " +
     "REGRA PRINCIPAL: para fatos atuais, responda usando primeiro o conteúdo extraído abaixo, NÃO sua memória de treinamento. " +
     "Nunca diga que não tem acesso à internet: você recebeu resultados reais nesta mensagem. " +
@@ -97,7 +107,12 @@ function buildSearchContext(query, results) {
     "Se fontes divergirem, explique a divergência. Se não houver evidência suficiente para responder, diga exatamente o que não conseguiu confirmar. " +
     "Inclua uma seção Fontes com links Markdown para as páginas realmente usadas, copiando as URLs sem alterá-las. " +
     "Não invente datas de publicação nem afirme que uma página foi aberta se o conteúdo extraído estiver vazio. " +
-    "\\n\\nPERGUNTA DO USUÁRIO: " + query + "\\n\\nRESULTADOS E CONTEÚDO:\\n" + sources;
+    "\
+\
+PERGUNTA DO USUÁRIO: " + query + "\
+\
+RESULTADOS E CONTEÚDO:\
+" + sources;
 }
 
 const server = http.createServer(async (req, res) => {
