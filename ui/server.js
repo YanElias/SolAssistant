@@ -138,22 +138,35 @@ const server = http.createServer(async (req, res) => {
         body: JSON.stringify({
           model: selectedModel,
           messages,
-          stream: false,
-          options: { num_ctx: hasImages ? 4096 : 4096 },
+          stream: true,
+          options: { num_ctx: 4096 },
           keep_alive: "10m"
         }),
         signal: AbortSignal.any([chatController.signal, AbortSignal.timeout(180000)])
       });
 
-      const data = await response.json();
-
       if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
         return sendJSON(res, response.status, {
           error: data.error || "Erro no Ollama."
         });
       }
 
-      sendJSON(res, 200, data);
+      // Encaminha cada pedaço do Ollama imediatamente ao navegador.
+      res.writeHead(200, {
+        "Content-Type": "application/x-ndjson; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        "X-Accel-Buffering": "no"
+      });
+
+      for await (const chunk of response.body) {
+        if (res.destroyed || chatController.signal.aborted) break;
+        if (!res.write(chunk)) {
+          await new Promise(resolve => res.once("drain", resolve));
+        }
+      }
+
+      if (!res.destroyed && !res.writableEnded) res.end();
     } catch (error) {
       if (res.destroyed || res.writableEnded) return;
       sendJSON(res, error.name === "TimeoutError" ? 504 : 500, {
