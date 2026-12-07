@@ -3,7 +3,7 @@
 import json
 import sys
 from html.parser import HTMLParser
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse, urljoin, quote
 from urllib.request import Request, urlopen
 
 
@@ -51,6 +51,7 @@ class ResultsParser(HTMLParser):
 
 def clean_url(raw):
     raw = raw.strip()
+    raw = urljoin("https://duckduckgo.com", raw)
     parsed = urlparse(raw)
     if "duckduckgo.com" in (parsed.hostname or ""):
         target = parse_qs(parsed.query).get("uddg", [""])[0]
@@ -68,7 +69,7 @@ def search(query):
     query = str(query or "").strip()[:300]
     if not query:
         return []
-    url = "https://html.duckduckgo.com/html/?q=" + __import__("urllib.parse").parse.quote(query)
+    url = "https://html.duckduckgo.com/html/?q=" + quote(query)
     request = Request(url, headers={
         "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
         "Accept": "text/html"
