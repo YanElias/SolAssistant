@@ -129,6 +129,12 @@ capaz de ajudar a imaginar, desenvolver, corrigir e melhorar
 projetos de software.
 
 CRIAÇÃO DE ARQUIVOS:
+- Ao gerar um arquivo para download, use sempre um nome real e descritivo, nunca nomes genéricos como "sol-arquivo-1".
+- Identifique o nome no cabeçalho do bloco de código, usando exatamente: ```html filename=index.html
+- Exemplos: ```html filename=index.html, ```css filename=style.css, ```javascript filename=app.js, ```python filename=main.py.
+- Use a extensão correta e nomes diferentes para cada arquivo de um projeto.
+- Não deixe o nome do arquivo somente no texto da explicação; coloque-o no cabeçalho do bloco.
+
 - Quando criar um projeto com vários arquivos, apresente cada arquivo em seu próprio bloco de código.
 - Na primeira linha do bloco, identifique o nome com o formato: ```html filename=index.html
 - Use nomes reais e claros, como index.html, style.css, app.js, main.py.
