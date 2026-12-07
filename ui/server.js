@@ -82,12 +82,22 @@ function searchWeb(query) {
 }
 
 function buildSearchContext(query, results) {
-  if (!results.length) return "A pesquisa foi tentada para: " + query + ", mas não retornou resultados legíveis. Não invente fontes nem diga que encontrou informações. Informe que a pesquisa não trouxe resultados.";
-  const sources = results.map((item, index) => (index + 1) + ". " + item.title + "\nURL: " + item.url + "\nTrecho retornado pelo buscador: " + (item.snippet || "Sem trecho.")).join("\n\n");
-  return "PESQUISA NA INTERNET REALIZADA AGORA. Você recebeu " + results.length + " resultados do pesquisador Python. Use somente o que os títulos e trechos realmente sustentam. Os trechos são pistas, não provas. Não invente fatos, datas, anúncios ou detalhes ausentes. " +
-    "Diferencie CONFIRMADO, RUMOR e NÃO FOI POSSÍVEL CONFIRMAR. Não trate especulação como novidade oficial. Se os resultados forem fracos, contraditórios ou insuficientes, diga isso. " +
-    "Inclua links Markdown apenas para páginas realmente usadas. Não invente datas de publicação: elas não são fornecidas. Não diga que leu páginas completas; recebeu somente títulos, URLs e trechos. " +
-    "Não afirme que várias fontes confirmam algo quando elas não confirmam.\n\nConsulta: " + query + "\n\nRESULTADOS:\n" + sources;
+  if (!results.length) return "PESQUISA NA INTERNET REALIZADA AGORA, MAS SEM RESULTADOS. A busca não encontrou páginas legíveis para: " + query + ". Você NÃO deve responder com lembranças antigas como se fossem atuais. Não invente uma versão, data ou fonte. Diga claramente que a busca não trouxe resultados suficientes.";
+  const sources = results.map((item, index) => {
+    const page = item.page_content
+      ? "\\nCONTEÚDO EXTRAÍDO DA PÁGINA (texto público):\\n" + item.page_content
+      : "\\nCONTEÚDO DA PÁGINA: não foi possível abrir; use o trecho do buscador com cautela.";
+    return (index + 1) + ". " + item.title + "\\nURL: " + item.url +
+      "\\nTrecho do buscador: " + (item.snippet || "Sem trecho.") + page;
+  }).join("\\n\\n");
+  return "PESQUISA NA INTERNET REALIZADA AGORA. A aplicação pesquisou a web e abriu até três páginas. " +
+    "REGRA PRINCIPAL: para fatos atuais, responda usando primeiro o conteúdo extraído abaixo, NÃO sua memória de treinamento. " +
+    "Nunca diga que não tem acesso à internet: você recebeu resultados reais nesta mensagem. " +
+    "Não invente informações ausentes. Diferencie anúncio oficial, notícia, rumor e informação não confirmada. " +
+    "Se fontes divergirem, explique a divergência. Se não houver evidência suficiente para responder, diga exatamente o que não conseguiu confirmar. " +
+    "Inclua uma seção Fontes com links Markdown para as páginas realmente usadas, copiando as URLs sem alterá-las. " +
+    "Não invente datas de publicação nem afirme que uma página foi aberta se o conteúdo extraído estiver vazio. " +
+    "\\n\\nPERGUNTA DO USUÁRIO: " + query + "\\n\\nRESULTADOS E CONTEÚDO:\\n" + sources;
 }
 
 const server = http.createServer(async (req, res) => {
@@ -193,10 +203,11 @@ const server = http.createServer(async (req, res) => {
             content: buildSearchContext(searchQuery, searchResults)
           });
         } catch (error) {
+          searchResults = [];
           messages.unshift({
             role: "system",
-            content: "O usuário pediu pesquisa na internet, mas a busca falhou (" + error.message +
-              "). Não afirme que pesquisou, não invente fontes e informe com transparência que a pesquisa não funcionou."
+            content: "PESQUISA NA INTERNET SOLICITADA, MAS FALHOU. Erro técnico: " + error.message +
+              ". Não use sua memória como informação atual, não invente resultados ou links. Informe que a ferramenta de pesquisa falhou."
           });
         }
       }
@@ -232,7 +243,8 @@ const server = http.createServer(async (req, res) => {
         res.write(JSON.stringify({
           search: {
             performed: true,
-            count: searchResults.length
+            count: searchResults.length,
+            failed: searchResults.length === 0
           }
         }) + "\n");
       }
