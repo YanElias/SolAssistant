@@ -53,17 +53,45 @@ function renderHistory() {
   historyElement.innerHTML = "";
 
   chats.forEach(chat => {
-    const item = document.createElement("div");
-    item.className = "history-item" + (chat.id === currentChatId ? " active" : "");
-    item.textContent = chat.title;
+    const row = document.createElement("div");
+    row.className = "history-row" + (chat.id === currentChatId ? " active" : "");
 
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "history-item";
+    item.textContent = chat.title || "Nova conversa";
+    item.title = chat.title || "Nova conversa";
     item.addEventListener("click", () => {
       currentChatId = chat.id;
       render();
       $("#sidebar").classList.remove("open");
     });
 
-    historyElement.appendChild(item);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "delete-chat";
+    remove.textContent = "×";
+    remove.title = "Excluir conversa";
+    remove.setAttribute("aria-label", "Excluir conversa: " + (chat.title || "Nova conversa"));
+    remove.addEventListener("click", event => {
+      event.stopPropagation();
+      const label = chat.title || "Nova conversa";
+      if (!confirm('Excluir a conversa "' + label + '"? Essa ação não pode ser desfeita.')) return;
+
+      if (chat.id === currentChatId && waiting) {
+        activeChatController?.abort();
+      }
+
+      chats = chats.filter(entry => entry.id !== chat.id);
+      if (currentChatId === chat.id) {
+        currentChatId = chats[0]?.id || null;
+      }
+      saveChats();
+      render();
+    });
+
+    row.append(item, remove);
+    historyElement.appendChild(row);
   });
 }
 
